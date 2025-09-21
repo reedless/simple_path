@@ -1,0 +1,107 @@
+---
+## File: `docker-compose.yml`
+version: '3.3'
+
+services:
+  # Backend services (for load balancing)
+  backend1:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ctf-backend-1
+    environment:
+      - FLASK_ENV=production
+    ports:
+      - "5001:5000"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/test"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - ctf-network
+
+  backend2:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ctf-backend-2
+    environment:
+      - FLASK_ENV=production
+    ports:
+      - "5002:5000"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/test"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - ctf-network
+
+  backend3:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ctf-backend-3
+    environment:
+      - FLASK_ENV=production
+    ports:
+      - "5003:5000"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/test"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - ctf-network
+
+  # Load balancer (nginx)
+  loadbalancer:
+    image: nginx:alpine
+    container_name: ctf-loadbalancer
+    ports:
+      - "8080:80"
+    volumes:
+      - ./loadbalancer/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - backend1
+      - backend2
+      - backend3
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - ctf-network
+
+  # Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: ctf-frontend
+    ports:
+      - "3000:80"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - ctf-network
+
+networks:
+  ctf-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+
+volumes:
+  nginx_logs:
